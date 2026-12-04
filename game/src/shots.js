@@ -10,8 +10,24 @@ function steerInput(game, tx, ty) {
   const ship = game.ship;
   const d = dist(ship.x, ship.y, tx, ty);
   const desiredSpeed = clamp(d * 0.5, 0, 300);
-  const dx = d > 0 ? ((tx - ship.x) / d) * desiredSpeed : 0;
-  const dy = d > 0 ? ((ty - ship.y) / d) * desiredSpeed : 0;
+  let dx = d > 0 ? ((tx - ship.x) / d) * desiredSpeed : 0;
+  let dy = d > 0 ? ((ty - ship.y) / d) * desiredSpeed : 0;
+  // Nudge around rocks the way a pilot would instead of pressing into one.
+  for (const site of game.world.sites) {
+    if (site.kind !== 'asteroid') continue;
+    if (dist(ship.x, ship.y, site.x, site.y) > site.radius + 160) continue;
+    for (const rock of site.rocks) {
+      const rx = site.x + rock.x;
+      const ry = site.y + rock.y;
+      const rd = dist(ship.x, ship.y, rx, ry);
+      const clear = rock.r + 85;
+      if (rd < clear && rd > 1) {
+        const push = ((clear - rd) / clear) * 220;
+        dx += ((ship.x - rx) / rd) * push;
+        dy += ((ship.y - ry) / rd) * push;
+      }
+    }
+  }
   const diffX = dx - ship.vx;
   const diffY = dy - ship.vy;
   const diff = Math.hypot(diffX, diffY);
@@ -36,7 +52,23 @@ export function flyTo(game, site, maxSteps) {
 }
 
 function dockAndChoose(game, site, choiceId) {
-  if (!flyTo(game, site)) return false;
+  // Asteroid fields are surveyed from the edge, the way a careful pilot
+  // would: flying to the field centre means sitting among the rocks.
+  if (site.kind === 'asteroid') {
+    const d = dist(game.ship.x, game.ship.y, site.x, site.y) || 1;
+    const edgeX = site.x + ((game.ship.x - site.x) / d) * (site.radius + 100);
+    const edgeY = site.y + ((game.ship.y - site.y) / d) * (site.radius + 100);
+    // Arrive the way a player does: inside survey range (radius + 150)
+    // at a survivable speed, not parked on a point among the rocks.
+    let arrived = false;
+    for (let i = 0; i < 60 * 45; i++) {
+      const dc = dist(game.ship.x, game.ship.y, site.x, site.y);
+      if (dc < site.radius + 130 && shipSpeed(game.ship) < 170) { arrived = true; break; }
+      game.step(1 / 60, steerInput(game, edgeX, edgeY));
+      if (game.state !== 'play') return false;
+    }
+    if (!arrived) return false;
+  } else if (!flyTo(game, site)) return false;
   game.openCard(site);
   game.choose(choiceId);
   game.closeCard();
@@ -112,16 +144,19 @@ export function stageShot(game, name) {
   const byKind = (kind) => game.world.sites.find((s) => s.kind === kind);
 
   if (name === 'title') {
-    // Park the rocky planet and the ship right of the title panel so the
-    // backdrop shows the Deep, not just stars.
-    const rocky = byKind('rocky');
-    game.ship.x = rocky.x - 4;
-    game.ship.y = rocky.y + 128;
-    game.ship.angle = -0.7;
-    game.cam.x = rocky.x - 398;
-    game.cam.y = rocky.y + 180;
+    // Backdrop: a pulsar in the strip right of the title panel, beams
+    // sweeping, with the ship below it and a scan ring still expanding.
+    // Screen (486, 360) is the play centre, so world = cam + (sx-486, sy-360).
+    const pulsar = byKind('pulsar');
+    game.cam.x = pulsar.x - 394; // pulsar lands at screen (880, 300)
+    game.cam.y = pulsar.y + 60;
+    game.ship.x = game.cam.x + 359; // ship at screen (845, 430)
+    game.ship.y = game.cam.y + 70;
+    game.ship.angle = -2.2; // nose up-left, toward the pulsar
     game.doScanVisual();
-    for (let i = 0; i < 40; i++) game.stepVisual(1 / 60);
+    // 20 steps: the pulse has reached the pulsar (it renders detected,
+    // beams and all) and the ring is still on screen at r ~510.
+    for (let i = 0; i < 20; i++) game.stepVisual(1 / 60);
     return;
   }
 
@@ -134,23 +169,28 @@ export function stageShot(game, name) {
     game.doScan();
     dockAndChoose(game, byKind('ice'), 'harvest');
     game.doScan();
-    // Head for the gas giant and freeze mid-flight beside it, thrust on.
-    // The approach point sits up and left of the planet so both the ship
-    // and the whole disc stay in frame.
+    // Cover frame: the ship hangs up-left of the gas giant, close enough
+    // that the whole disc fits in frame with its label, the waypoint runs
+    // the short hop to the planet itself, and the scan ring is caught
+    // mid-expansion around the ship.
     const gas = byKind('gas');
-    game.setWaypoint(byKind('derelict'));
-    const approachX = gas.x - (gas.radius + 185);
-    const approachY = gas.y - (gas.radius + 105);
+    game.setWaypoint(gas);
+    const approachX = gas.x - (gas.radius + 175);
+    const approachY = gas.y - (gas.radius + 60);
     for (let i = 0; i < 60 * 40; i++) {
       const d = dist(game.ship.x, game.ship.y, approachX, approachY);
-      if (d < 60 && shipSpeed(game.ship) < 120) break;
+      if (d < 40 && shipSpeed(game.ship) < 70) break;
       game.step(1 / 60, steerInput(game, approachX, approachY));
     }
+    // Settle: hold the approach point so the camera finishes easing onto
+    // the ship and the drift dies down before the freeze.
+    for (let i = 0; i < 110; i++) game.step(1 / 60, steerInput(game, approachX, approachY));
     game.doScan();
-    // Drift while the pulse finishes, then burn briefly so the frame
-    // catches the ship under thrust with its particle trail behind it.
-    for (let i = 0; i < 40; i++) game.step(1 / 60, { x: 0, y: 0, boost: false });
-    for (let i = 0; i < 15; i++) game.step(1 / 60, { x: 0.55, y: -0.83, boost: true });
+    // Burn gently toward the planet while the ring expands: 16 steps puts
+    // the pulse at r ~410, still bright, with thrust particles behind us.
+    const bd = dist(game.ship.x, game.ship.y, gas.x, gas.y) || 1;
+    const burn = { x: (gas.x - game.ship.x) / bd, y: (gas.y - game.ship.y) / bd, boost: false };
+    for (let i = 0; i < 16; i++) game.step(1 / 60, burn);
     return;
   }
 

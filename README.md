@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/khaliefk/best-space-exploration-game-20261204-1200/rank.svg)](https://make.fun/c/best-space-exploration-game-20261204-1200)
 [![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/khaliefk/best-space-exploration-game-20261204-1200/reward.svg)](https://make.fun/c/best-space-exploration-game-20261204-1200)
 
-A cartographer run through the Hollow Deep. You fly a survey ship across a seeded sector of planets, stations, wrecks and worse, charting what you find in a survey log that never leaves the screen. The reactor window stays open for six minutes. Recover five artifact fragments, chart at least eight sites, and take the Exit Gate before the window closes.
+A cartographer run through the Hollow Deep. You fly a survey ship across a seeded sector of planets, stations, wrecks and worse, charting what you find in a survey log that never leaves the screen. The reactor window stays open for five minutes. Recover five artifact fragments, chart at least eight sites, and take the Exit Gate before the window closes.
 
 Fuel is route money. Sites near the home beacon pay modestly. Sites at the rim pay two to three times as much, and getting there costs the fuel you just earned. Every discovery changes the next leg: a deep scan exposes a hidden site, the derelict carries a chart that names three more, and the black hole will throw you across the sector if you ride it well.
 
@@ -41,7 +41,7 @@ Fragments wait on the derelict, a lava world, an ice world, the pulsar cache and
 - `screenshots/1-play.jpg`: mid-flight beside a gas giant, waypoint set, survey log filling.
 - `screenshots/2-discovery.jpg`: the derelict discovery card and its choices.
 - `screenshots/3-chart.jpg`: the chart map with range rings and a waypoint to the gate.
-- `screenshots/4-title.jpg`: title screen over the Deep.
+- `screenshots/4-title.jpg`: title screen with a pulsar sweeping its beams beside the panel.
 
 Shots stage deterministically with `?shot=play|discovery|chart|title&seed=1`. The staging autopilot flies the real ship through the real mechanics, so each frame shows the game as a player meets it. The same autopilot flies a full winning route in the headless test: five fragments, nine charted sites, gate taken with time to spare on seed 1.
 

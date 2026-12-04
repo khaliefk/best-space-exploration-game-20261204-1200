@@ -58,7 +58,7 @@ function newGame(seed) {
     game.log.push({ time: game.elapsed, text, kind: kind || 'info' });
     if (game.log.length > 40) game.log.shift();
   };
-  game.logAdd('Reactor window open. Six minutes on the clock.', 'info');
+  game.logAdd('Reactor window open. Five minutes on the clock.', 'info');
   game.logAdd('Chart the Deep, recover 5 fragments, take the Exit Gate.', 'info');
   game.logAdd('Home Beacon behind you. First scan is free of doubt: press Space.', 'good');
   return game;
@@ -78,7 +78,7 @@ function restart() {
   attachApi();
   game.state = 'play';
   audio.start();
-  game.logAdd('New survey, seed ' + seed + '. Six minutes.', 'info');
+  game.logAdd('New survey, seed ' + seed + '. Five minutes.', 'info');
 }
 
 function endRun(won, title, line) {

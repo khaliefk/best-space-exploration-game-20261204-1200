@@ -311,12 +311,16 @@ export function drawCard(ctx, game) {
 }
 
 export function drawChart(ctx, game) {
-  ctx.fillStyle = 'rgba(3,5,12,0.82)';
+  // Near-opaque: the chart is a working map, and the HUD ghosting through
+  // it made both layers harder to read.
+  ctx.fillStyle = 'rgba(3,5,12,0.97)';
   ctx.fillRect(0, 0, VIEW_W - LOG_W, VIEW_H);
   const x = 40;
   const y = 36;
   const w = VIEW_W - LOG_W - 80;
   const h = VIEW_H - 110;
+  ctx.fillStyle = 'rgba(5,8,18,0.99)';
+  ctx.fillRect(x, y, w, h);
   panel(ctx, x, y, w, h);
   ctx.font = '700 20px system-ui, sans-serif';
   ctx.textAlign = 'left';
@@ -360,10 +364,49 @@ export function drawChart(ctx, game) {
     ctx.setLineDash([]);
   }
 
+  // Labels are laid out as blocks and nudged apart until none overlap, so
+  // clustered sites stay readable at thumbnail size. YOU never moves;
+  // site labels shift around it and keep a leader line to their dot.
+  const labels = [];
+  const sp0 = toMap(game.ship.x, game.ship.y);
+  ctx.font = '600 11px system-ui, sans-serif';
+  labels.push({ you: true, p: sp0, name: 'YOU', sub: '', w: ctx.measureText('YOU').width + 10, h: 24, dx: 0, dy: 0, fixed: true });
   for (const site of game.world.sites) {
     const known = site.detected || site.charted || site.kind === 'gate';
     if (!known) continue;
     const p = toMap(site.x, site.y);
+    const sub = SITE_KINDS[site.kind].label + (site.charted ? ' · charted' : '');
+    ctx.font = '600 12px system-ui, sans-serif';
+    const nw = ctx.measureText(site.name).width;
+    ctx.font = '10.5px system-ui, sans-serif';
+    const sw = ctx.measureText(sub).width;
+    labels.push({ site, p, name: site.name, sub, w: Math.max(nw, sw) + 6, h: 34, dx: 0, dy: 0 });
+  }
+  const boxOf = (l) => ({ x0: l.p.x + l.dx - l.w / 2, x1: l.p.x + l.dx + l.w / 2, y0: l.p.y + l.dy - 24, y1: l.p.y + l.dy - 24 + l.h });
+  for (let pass = 0; pass < 60; pass++) {
+    let moved = false;
+    for (let i = 0; i < labels.length; i++) {
+      for (let j = i + 1; j < labels.length; j++) {
+        const a = boxOf(labels[i]);
+        const b = boxOf(labels[j]);
+        const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+        const oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+        if (ox <= 6 || oy <= 6) continue; // keep a clear 6px gutter
+        const mover = labels[j].fixed ? labels[i] : labels[j];
+        const other = mover === labels[i] ? labels[j] : labels[i];
+        // Push along the smaller overlap axis, away from the other label.
+        if (oy <= ox) mover.dy += (mover.p.y + mover.dy >= other.p.y + other.dy ? 1 : -1) * (oy + 2);
+        else mover.dx += (mover.p.x + mover.dx >= other.p.x + other.dx ? 1 : -1) * (ox + 2);
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+
+  for (const l of labels) {
+    if (l.you) continue;
+    const site = l.site;
+    const p = l.p;
     ctx.fillStyle = SITE_KINDS[site.kind].color;
     ctx.beginPath();
     ctx.arc(p.x, p.y, site.kind === 'gate' ? 7 : 5.5, 0, Math.PI * 2);
@@ -375,13 +418,21 @@ export function drawChart(ctx, game) {
       ctx.arc(p.x, p.y, 10, 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (Math.abs(l.dx) > 4 || Math.abs(l.dy) > 4) {
+      ctx.strokeStyle = 'rgba(157,184,216,0.55)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + l.dx, p.y + l.dy - 6);
+      ctx.stroke();
+    }
     ctx.font = '600 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = site.charted ? '#bfe3ff' : '#ffe9a8';
-    ctx.fillText(site.name, p.x, p.y - 12);
+    ctx.fillText(l.name, p.x + l.dx, p.y - 12 + l.dy);
     ctx.font = '10.5px system-ui, sans-serif';
     ctx.fillStyle = DIM;
-    ctx.fillText(SITE_KINDS[site.kind].label + (site.charted ? ' · charted' : ''), p.x, p.y + 20);
+    ctx.fillText(l.sub, p.x + l.dx, p.y + 20 + l.dy);
     game.buttons.push({ x: p.x - 16, y: p.y - 16, w: 32, h: 32, id: 'chartSite', data: site.id });
   }
 
@@ -418,7 +469,7 @@ export function drawTitle(ctx, game) {
   ctx.fillText('a cartographer run through the Hollow Deep', x + w / 2, y + 104);
   ctx.font = '14.5px system-ui, sans-serif';
   ctx.fillStyle = DIM;
-  ctx.fillText('The reactor window is open for six minutes. Chart the Deep, recover', x + w / 2, y + 138);
+  ctx.fillText('The reactor window is open for five minutes. Chart the Deep, recover', x + w / 2, y + 138);
   ctx.fillText('five artifact fragments, and take the Exit Gate before it closes.', x + w / 2, y + 160);
   ctx.fillText('Fuel is route money: farther sites pay better, and every burn counts.', x + w / 2, y + 182);
 

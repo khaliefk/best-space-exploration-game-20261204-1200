@@ -19,6 +19,7 @@ export function makeShip(x, y) {
     boosting: false,
     thrustLevel: 0, // 0..1, drives particles and the engine sound
     hurtFlash: 0,
+    hurtCooldown: 0, // seconds of grace after an asteroid impact
     dead: false,
   };
 }
@@ -81,7 +82,10 @@ export function stepShip(ship, input, dt, world, t) {
     }
   }
 
-  // Asteroid rocks bite at speed.
+  // Asteroid rocks bite at speed. Damage lands once per impact, capped,
+  // with a short grace window so a grinding contact cannot shred the hull
+  // frame by frame: a 120 u/s scrape costs one ~5.4 hull hit, not 50/s.
+  ship.hurtCooldown = Math.max(0, ship.hurtCooldown - dt);
   for (const site of world.sites) {
     if (site.kind !== 'asteroid') continue;
     if (dist(ship.x, ship.y, site.x, site.y) > site.radius + 60) continue;
@@ -90,16 +94,28 @@ export function stepShip(ship, input, dt, world, t) {
       const ry = site.y + rock.y;
       if (dist(ship.x, ship.y, rx, ry) < rock.r + SHIP.radius) {
         const sp = shipSpeed(ship);
-        if (sp > 60) {
-          ship.hull -= Math.min(14, sp * 0.05);
+        const d = Math.max(1, dist(ship.x, ship.y, rx, ry));
+        const nx = (ship.x - rx) / d;
+        const ny = (ship.y - ry) / d;
+        if (sp > 60 && ship.hurtCooldown <= 0) {
+          ship.hull -= clamp(sp * 0.04, 2, 7);
+          ship.hurtCooldown = 0.6;
           ship.hurtFlash = 0.3;
           events.push('hurt');
+          // The kick belongs to the impact that hurt: one shove clear.
+          ship.vx += nx * 90;
+          ship.vy += ny * 90;
+        } else {
+          // Grace contact: slide out without a fresh kick, so the ship
+          // can escape the field instead of pinballing between rocks.
+          const inward = ship.vx * nx + ship.vy * ny;
+          if (inward < 0) { ship.vx -= inward * nx; ship.vy -= inward * ny; }
         }
-        const d = Math.max(1, dist(ship.x, ship.y, rx, ry));
-        ship.vx += ((ship.x - rx) / d) * 90;
-        ship.vy += ((ship.y - ry) / d) * 90;
-        ship.x += ((ship.x - rx) / d) * 4;
-        ship.y += ((ship.y - ry) / d) * 4;
+        // Solid rock: rest on the surface, never inside it, so thrust
+        // cannot pin the ship against a stone forever.
+        const surface = rock.r + SHIP.radius + 1;
+        ship.x = rx + nx * surface;
+        ship.y = ry + ny * surface;
       }
     }
   }

@@ -548,7 +548,10 @@ function drawWaypoint(ctx, game) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffe9a8';
   const d = Math.round(dist(game.ship.x, game.ship.y, game.waypoint.x, game.waypoint.y));
-  ctx.fillText(game.waypoint.name + ' · ' + d + 'u · ~' + game.waypoint.fuelEst.toFixed(0) + ' fuel', target.x, target.y - 20);
+  // Sit above the site's own label, clear of big planet discs.
+  const wpSite = game.world.sites.find((s) => s.id === game.waypoint.siteId);
+  const lift = wpSite ? wpSite.radius + 34 : 20;
+  ctx.fillText(game.waypoint.name + ' · ' + d + 'u · ~' + game.waypoint.fuelEst.toFixed(0) + ' fuel', target.x, target.y - lift);
 }
 
 export function drawWorld(ctx, game) {

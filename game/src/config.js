@@ -5,7 +5,7 @@ export const LOG_W = 308; // right survey-log panel width
 export const WORLD_W = 5600;
 export const WORLD_H = 5600;
 
-export const MISSION_SECONDS = 360; // reactor window
+export const MISSION_SECONDS = 300; // reactor window: five minutes, tight enough that the route matters
 export const FRAGMENTS_NEEDED = 5;
 export const CHART_NEEDED = 8; // sites charted before the gate will open
 
